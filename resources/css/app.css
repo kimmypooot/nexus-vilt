@@ -1,0 +1,9 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+/* The kit's components carry their Tailwind classes; scan them too. */
+@source '../../../csc-ui/src';
+
+/* The design system (tokens, dark theme, shared utilities) lives in @cscro8/ui. */
+@import '@cscro8/ui/tokens.css';
