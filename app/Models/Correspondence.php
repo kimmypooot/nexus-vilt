@@ -63,4 +63,28 @@ class Correspondence extends Model
             && $this->date_due->toDateString() < now()->toDateString()
             && ! in_array($this->status, self::TERMINAL, true);
     }
+
+    /**
+     * Dashboard figures for one month of date_received. Office-scoped by the global scope,
+     * so a figure never counts another office's documents.
+     */
+    public static function statsForPeriod(int $year, int $month): array
+    {
+        $r = static::query()->toBase()->whereYear('date_received', $year)->whereMonth('date_received', $month)->selectRaw(
+            "COUNT(*) received,
+             COALESCE(SUM(status NOT IN ('completed','closed')), 0) open_cnt,
+             COALESCE(SUM(date_due IS NOT NULL AND date_due < CURDATE() AND status NOT IN ('completed','closed')), 0) overdue_cnt,
+             COALESCE(SUM(status IN ('completed','closed')), 0) completed_cnt"
+        )->first();
+
+        return ['received' => (int) $r->received, 'open' => (int) $r->open_cnt, 'overdue' => (int) $r->overdue_cnt, 'completed' => (int) $r->completed_cnt];
+    }
+
+    /** @return list<array{status:string,label:string,n:int}> statuses present in the month, for the doughnut chart */
+    public static function statusDistribution(int $year, int $month): array
+    {
+        return static::query()->toBase()->whereYear('date_received', $year)->whereMonth('date_received', $month)
+            ->groupBy('status')->selectRaw('status, COUNT(*) n')->get()
+            ->map(fn ($r) => ['status' => $r->status, 'label' => self::STATUSES[$r->status] ?? ucfirst($r->status), 'n' => (int) $r->n])->all();
+    }
 }

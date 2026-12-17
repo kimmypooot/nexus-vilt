@@ -246,4 +246,18 @@ class CorrespondenceTest extends TestCase
         $a->get('/correspondence?q=zz')->assertInertia(fn ($p) => $p->where('documents.total', 1));
         $a->get('/correspondence?q=%2B%22%28%29')->assertOk();   // operators are stripped, not passed to MATCH
     }
+
+    public function test_dashboard_figures_are_per_month_and_office_scoped(): void
+    {
+        DB::table('correspondence')->update(['deleted_at' => now()]);
+        $this->doc($this->officeA, ['date_received' => '2026-03-05', 'status' => 'open', 'date_due' => '2000-01-01']);
+        $this->doc($this->officeA, ['date_received' => '2026-03-09', 'status' => 'closed']);
+        $this->doc($this->officeA, ['date_received' => '2026-04-01']);   // another month
+        $this->doc($this->officeB, ['date_received' => '2026-03-05']);   // another office
+
+        $this->actingAs($this->user($this->officeA));
+        $this->assertSame(['received' => 2, 'open' => 1, 'overdue' => 1, 'completed' => 1], Correspondence::statsForPeriod(2026, 3));
+        $dist = collect(Correspondence::statusDistribution(2026, 3))->pluck('n', 'status')->all();
+        $this->assertEqualsCanonicalizing(['open' => 1, 'closed' => 1], $dist);
+    }
 }
